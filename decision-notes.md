@@ -31,12 +31,13 @@ Justification: we can click on url to get other infos manually. Other field if m
   - Reduced limit search results to 3 to reduce response time, and max timeout 2000s
   with the tradeoff of potentially missing some events.
     
-### Missing 
+### Missing  - Things can cover more 
+  - Advanced deduplication: diferrent url, but same event, 1 show a date and 1 don't -> we treat them as 2 different events.  
+
   - More concurrent upstream calls can hit rate limits and increase failure probability under load due to no backpressure or retry logic implemented yet.
-  - Operational safeguards not implemented yet:
-    - No cache for repeated speaker queries.
-    - No endpoint-level rate limiting.
-    - No explicit timeout/retry/backoff policy for Firecrawl/OpenAI calls in [src/services/firecrawlClient.ts](src/services/firecrawlClient.ts) and [src/services/openai.ts](src/services/openai.ts), increasing risk of long-tail latency and transient-failure drops.
+  - No cache for repeated speaker queries.
+  - No rate limit handling 
+
 
 ### Optimizations 
 
