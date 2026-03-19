@@ -1,4 +1,6 @@
-# Questions ? 
+# Questions ?  
+
+Which fields are required
 
 
 # Decisions 
@@ -27,7 +29,11 @@ Since we're looking for a specific speaker's event, we can
 ### /agent is long due to LLM processing, violates SLA <10s 
 
 
-so search + openai looks like the only option. tradeoffs: it limits to static sites 
+we dont know what the LLM is doing
+
+so search + openai looks like the only option. tradeoffs: it limits to static sites, LLM may be more extensive research 
+
+We only need basic information about speakers
 
 # Improvements 
 

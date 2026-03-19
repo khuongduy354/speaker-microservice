@@ -1,34 +1,98 @@
 import Firecrawl from "firecrawl";
-import {
-  EVENT_EXTRACT_SCHEMA,
-  normalizeUrl,
-  parseExtractedEvents,
-} from "./helper/firecrawl.js";
+import { AppError, serializeError } from "./helper/errors.js";
+import { normalizeUrl } from "./helper/firecrawl.js";
+import { createLogger } from "./helper/logger.js";
+import { extractEventsWithOpenAi } from "./helper/openai.js";
 import { EventRecord } from "./types.js";
 import "dotenv/config";
+
+const logger = createLogger("firecrawlClient");
+let firecrawlClient: Firecrawl | null = null;
+
+const UNSUPPORTED_HOSTS = new Set([
+  "facebook.com",
+  "www.facebook.com",
+  "instagram.com",
+  "www.instagram.com",
+  "x.com",
+  "www.x.com",
+  "twitter.com",
+  "www.twitter.com",
+  "linkedin.com",
+  "www.linkedin.com",
+  "tiktok.com",
+  "www.tiktok.com",
+]);
 
 function assertApiKey(): string {
   const key = process.env.FIRECRAWL_API_KEY;
   if (!key) {
-    throw new Error("Missing FIRECRAWL_API_KEY environment variable.");
+    throw new AppError("Server misconfiguration", {
+      statusCode: 500,
+      code: "CONFIG_MISSING_FIRECRAWL_KEY",
+      expose: false,
+    });
   }
 
   return key;
 }
 
-const firecrawl = new Firecrawl({
-  apiKey: assertApiKey(),
-});
+function getFirecrawlClient(): Firecrawl {
+  if (firecrawlClient) {
+    return firecrawlClient;
+  }
+
+  firecrawlClient = new Firecrawl({
+    apiKey: assertApiKey(),
+  });
+
+  return firecrawlClient;
+}
+
+function isKnownUnsupportedUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return UNSUPPORTED_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
+function isUnsupportedSiteError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+  return message.includes("we do not support this site");
+}
 
 export async function findEventsBySpeaker(
   speaker: string,
 ): Promise<EventRecord[]> {
+  logger.info("Searching events for speaker", { speaker });
   const searchQuery = `${speaker} speaking events conference summit upcoming official site`;
+  const firecrawl = getFirecrawlClient();
 
-  const searchResponse = await firecrawl.search(searchQuery, {
-    limit: 5,
-    sources: ["web"],
-  });
+  let searchResponse: Awaited<ReturnType<typeof firecrawl.search>>;
+  try {
+    searchResponse = await firecrawl.search(searchQuery, {
+      limit: 5,
+      sources: ["web"],
+    });
+  } catch (error) {
+    logger.error("Firecrawl search failed", {
+      speaker,
+      query: searchQuery,
+      error: serializeError(error),
+    });
+    throw new AppError("Failed to query event sources", {
+      statusCode: 502,
+      code: "UPSTREAM_FIRECRAWL_SEARCH_FAILED",
+      expose: true,
+      cause: error,
+    });
+  }
 
   const webResults = searchResponse.web ?? [];
   const urls = webResults
@@ -42,35 +106,66 @@ export async function findEventsBySpeaker(
     })
     .filter((url) => url.length > 0);
 
+  logger.debug("Firecrawl search completed", {
+    speaker,
+    resultCount: webResults.length,
+    normalizedUrlCount: urls.length,
+  });
+
   if (urls.length === 0) {
+    logger.info("No candidate pages found for speaker", { speaker });
     return [];
   }
 
-  const scrapedUrls: string[] = [];
+  const scrapedDocs: Array<{ url: string; markdown: string }> = [];
   for (const url of urls) {
+    if (isKnownUnsupportedUrl(url)) {
+      logger.info("Skipping known unsupported URL", { speaker, url });
+      continue;
+    }
+
     try {
-      await firecrawl.scrape(url, {
+      const scrapeResult = await firecrawl.scrape(url, {
         formats: ["markdown"],
       });
-      scrapedUrls.push(url);
-    } catch {
-      // Ignore individual scrape failures and continue.
+
+      const markdown =
+        typeof scrapeResult.markdown === "string" ? scrapeResult.markdown : "";
+
+      if (markdown.trim().length > 0) {
+        scrapedDocs.push({ url, markdown });
+      }
+    } catch (error) {
+      if (isUnsupportedSiteError(error)) {
+        logger.info("Skipping unsupported URL returned by Firecrawl", {
+          speaker,
+          url,
+        });
+        continue;
+      }
+
+      logger.warn("Failed to scrape candidate page, continuing", {
+        speaker,
+        url,
+        error: serializeError(error),
+      });
     }
   }
 
-  const extractionTargetUrls = scrapedUrls.length > 0 ? scrapedUrls : urls;
-  const today = new Date().toISOString().slice(0, 10);
-
-  const agentResponse = await firecrawl.agent({
-    urls: extractionTargetUrls,
-    prompt: `Extract upcoming public events where ${speaker} is a speaker. Only include events on or after ${today}. Return exact values from source pages.`,
-    schema: EVENT_EXTRACT_SCHEMA,
-    strictConstrainToURLs: true,
+  logger.debug("Scraping completed", {
+    speaker,
+    attemptedUrls: urls.length,
+    scrapedDocumentCount: scrapedDocs.length,
   });
 
-  if (agentResponse.status === "failed") {
-    throw new Error(agentResponse.error ?? "Firecrawl agent failed");
+  try {
+    return await extractEventsWithOpenAi(speaker, scrapedDocs);
+  } catch (error) {
+    logger.error("OpenAI event extraction failed", {
+      speaker,
+      scrapedDocumentCount: scrapedDocs.length,
+      error: serializeError(error),
+    });
+    throw error;
   }
-
-  return parseExtractedEvents(agentResponse.data ?? agentResponse);
 }

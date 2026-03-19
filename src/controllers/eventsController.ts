@@ -1,17 +1,30 @@
 import { Request, Response } from "express";
 import { findEventsBySpeaker } from "../firecrawlClient.js";
 import { dedupeEvents, eventMatchesRequestedSpeaker } from "../helper/event.js";
+import { serializeError, toAppError } from "../helper/errors.js";
+import { createLogger } from "../helper/logger.js";
 import { parseSpeakers } from "../helper/speaker.js";
+
+const logger = createLogger("eventsController");
 
 export async function getEventsHandler(
   req: Request,
   res: Response,
 ): Promise<void> {
   const speakers = parseSpeakers(req.query.speaker);
+  logger.debug("Incoming /events request", {
+    rawSpeakerQuery: req.query.speaker,
+    parsedSpeakers: speakers,
+  });
+
   if (speakers.length === 0) {
+    logger.warn("Rejected /events request due to missing speaker query", {
+      query: req.query,
+    });
     res.status(400).json({
       error:
         "Query parameter 'speaker' is required. Example: /events?speaker=TonyRobbins,Adam",
+      code: "INVALID_QUERY",
     });
     return;
   }
@@ -26,11 +39,28 @@ export async function getEventsHandler(
     );
     const deduped = dedupeEvents(filtered);
 
+    logger.info("Successfully resolved /events request", {
+      requestedSpeakers: speakers,
+      rawEventsCount: flattened.length,
+      returnedEventsCount: deduped.length,
+    });
+
     res.status(200).json(deduped);
   } catch (error) {
-    res.status(500).json({
-      error: "Failed to fetch events from Firecrawl",
-      details: error instanceof Error ? error.message : "Unknown error",
+    const appError = toAppError(error, "Failed to fetch events");
+    logger.error("Failed to resolve /events request", {
+      requestedSpeakers: speakers,
+      error: serializeError(error),
+    });
+
+    const safeMessage =
+      appError.expose || appError.statusCode < 500
+        ? appError.message
+        : "Internal server error";
+
+    res.status(appError.statusCode).json({
+      error: safeMessage,
+      code: appError.code,
     });
   }
 }

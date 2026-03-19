@@ -1,17 +1,19 @@
 # speaker-microservice
 
-A TypeScript microservice using Express and the Firecrawl SDK to return events for requested speakers.
+A TypeScript microservice using Express, Firecrawl (search/scrape), and OpenAI (structured extraction) to return events for requested speakers.
 
 ## Requirements
 
 - Node.js 20+
 - Firecrawl API key
+- OpenAI API key
 
 ## Setup
 
 1. Copy `.env.example` to `.env`
 2. Set `FIRECRAWL_API_KEY`
-3. Install deps:
+3. Set `OPENAI_API_KEY`
+4. Install deps:
    - `npm install`
 
 ## Run
@@ -21,6 +23,12 @@ A TypeScript microservice using Express and the Firecrawl SDK to return events f
 - Start compiled server: `npm start`
 
 Server default port: `3000`
+
+## Logging
+
+- Structured JSON logs are emitted to stdout/stderr.
+- Set `LOG_LEVEL` to control verbosity: `debug`, `info`, `warn`, `error`.
+- Default level: `info`.
 
 ## Endpoint
 
@@ -35,13 +43,18 @@ Returns:
   - `url`
   - `speakers`
 
-## Firecrawl flow
+Error responses include:
+
+- `error`: safe error message
+- `code`: machine-readable error code
+
+## Extraction flow
 
 Per speaker:
 
 1. Search candidate pages (`search`)
 2. Scrape candidate pages (`scrape`)
-3. Extract structured events (`agent` with JSON schema)
+3. Send scraped markdown to OpenAI with JSON schema response format
 4. Validate extracted records with Zod (including URL and ISO date)
 
 ## Load test
@@ -62,6 +75,8 @@ Optional envs:
 
 - `src/server.ts`: Express server + route wiring
 - `src/controllers/eventsController.ts`: request handler logic for `/events`
-- `src/firecrawlClient.ts`: Firecrawl SDK integration
-- `src/helper/*`: reusable helpers (speaker parsing, event filtering, extract parsing, load-test math)
+- `src/firecrawlClient.ts`: Firecrawl search/scrape orchestration
+- `src/helper/openai.ts`: OpenAI structured extraction call
+- `src/schema/eventExtraction.ts`: extraction schema + payload validation
+- `src/helper/*`: reusable helpers (speaker parsing, event filtering, URL normalization, load-test math)
 - `src/testing/load-test.ts`: load test runner

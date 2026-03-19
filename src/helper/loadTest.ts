@@ -1,4 +1,8 @@
 export function chunkRequests(total: number, workers: number): number[] {
+  if (workers <= 0) {
+    return [];
+  }
+
   const chunks = new Array(workers).fill(0);
 
   for (let i = 0; i < total; i += 1) {
@@ -29,7 +33,8 @@ export function summarizeLatencies(
       : 0;
 
   return {
-    requestsPerSecond: totalRequests / (totalTimeMs / 1000),
+    requestsPerSecond:
+      totalTimeMs > 0 ? totalRequests / (totalTimeMs / 1000) : 0,
     latencyMs: {
       min,
       avg: Number(avg.toFixed(2)),
