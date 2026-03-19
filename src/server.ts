@@ -1,6 +1,6 @@
 import express from "express";
 import { getEventsHandler } from "./controllers/eventsController.js";
-import { createLogger, getActiveLogLevel } from "./helper/logger.js";
+import { createLogger, getActiveLogFormat } from "./helper/logger.js";
 import { serializeError } from "./helper/errors.js";
 
 const port = Number(process.env.PORT ?? 3000);
@@ -19,7 +19,7 @@ app.use((_req, res) => {
 const server = app.listen(port, () => {
   logger.info("Server started", {
     port,
-    logLevel: getActiveLogLevel(),
+    logFormat: getActiveLogFormat(),
     url: `http://localhost:${port}`,
   });
 });

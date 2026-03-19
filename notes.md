@@ -23,6 +23,8 @@ Requests like “find every post from 2025” may not reliably return all expect
 
 Since we're looking for a specific speaker's event, we can 
 
+
+
 ### /extract endpoint is deprecated, they telll to use the /agent for automnomus
 - https://docs.firecrawl.dev/developer-guides/usage-guides/choosing-the-data-extractor 
 
@@ -34,6 +36,10 @@ we dont know what the LLM is doing
 so search + openai looks like the only option. tradeoffs: it limits to static sites, LLM may be more extensive research 
 
 We only need basic information about speakers
+
+
+### Only url is required, cuz we can open the page manually and check for other infos, in case the fields are missing 
+
 
 # Improvements 
 

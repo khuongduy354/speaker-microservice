@@ -3,28 +3,13 @@ import { EventRecord } from "../types.js";
 import { z } from "zod";
 
 const logger = createLogger("eventExtractionSchema");
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const parsedDate = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsedDate.getTime())) {
-    return false;
-  }
-
-  return parsedDate.toISOString().slice(0, 10) === value;
-}
 
 const eventRecordSchema = z.object({
-  event_name: z.string().trim().min(1),
-  date: z
-    .string()
-    .trim()
-    .refine(isIsoDate, "date must be in YYYY-MM-DD format"),
-  location: z.string().trim().min(1),
+  event_name: z.string().trim(),
+  date: z.string().trim(),
+  location: z.string().trim(),
   url: z.string().trim().url(),
-  speakers: z.array(z.string().trim().min(1)).min(1),
+  speakers: z.array(z.string().trim()),
 });
 
 export const EVENT_EXTRACT_SCHEMA = {
@@ -46,7 +31,7 @@ export const EVENT_EXTRACT_SCHEMA = {
             items: { type: "string" },
           },
         },
-        required: ["event_name", "date", "location", "url", "speakers"],
+        required: ["url"],
       },
     },
   },

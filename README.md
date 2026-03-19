@@ -26,9 +26,11 @@ Server default port: `3000`
 
 ## Logging
 
-- Structured JSON logs are emitted to stdout/stderr.
+- Logs support two formats: `pretty` (human-friendly) and `json` (machine-friendly).
 - Set `LOG_LEVEL` to control verbosity: `debug`, `info`, `warn`, `error`.
+- Set `LOG_FORMAT` to control output style: `pretty`, `json`.
 - Default level: `info`.
+- Default format: `pretty`.
 
 ## Endpoint
 
@@ -55,7 +57,7 @@ Per speaker:
 1. Search candidate pages (`search`)
 2. Scrape candidate pages (`scrape`)
 3. Send scraped markdown to OpenAI with JSON schema response format
-4. Validate extracted records with Zod (including URL and ISO date)
+4. Validate extracted records with Zod (URL required; other fields best-effort)
 
 ## Load test
 

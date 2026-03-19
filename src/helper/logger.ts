@@ -52,13 +52,9 @@ function serializeContext(value: unknown): unknown {
   return value;
 }
 
-const activeLogLevel = parseLogLevel(process.env.LOG_LEVEL);
-const activeLogFormat = parseLogFormat(process.env.LOG_FORMAT);
+const configuredLogLevel = parseLogLevel(process.env.LOG_LEVEL || "debug");
+const activeLogFormat = parseLogFormat(process.env.LOG_FORMAT || "pretty");
 const colorsEnabled = process.stdout.isTTY && process.env.NO_COLOR !== "1";
-
-export function getActiveLogLevel(): LogLevel {
-  return activeLogLevel;
-}
 
 export function getActiveLogFormat(): LogFormat {
   return activeLogFormat;
@@ -101,7 +97,7 @@ export type LogContext = Record<string, unknown>;
 
 export function createLogger(scope: string) {
   function shouldLog(level: LogLevel): boolean {
-    return LOG_LEVELS[level] >= LOG_LEVELS[activeLogLevel];
+    return LOG_LEVELS[level] >= LOG_LEVELS[configuredLogLevel];
   }
 
   function log(level: LogLevel, message: string, context?: LogContext): void {
