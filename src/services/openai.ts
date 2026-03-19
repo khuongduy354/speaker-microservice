@@ -71,7 +71,6 @@ export async function extractEventsWithOpenAi(
       },
       body: JSON.stringify({
         model,
-        temperature: 0,
         response_format: {
           type: "json_schema",
           json_schema: {

@@ -7,6 +7,7 @@ A TypeScript microservice using Express, Firecrawl (search/scrape), and OpenAI (
 - Node.js 20+
 - Firecrawl API key
 - OpenAI API key
+- Optional: `OPENAI_MODEL` (default: `gpt-4.1-mini`)
 
 ## Setup
 
@@ -27,9 +28,8 @@ Server default port: `3000`
 ## Logging
 
 - Logs support two formats: `pretty` (human-friendly) and `json` (machine-friendly).
-- Set `LOG_LEVEL` to control verbosity: `debug`, `info`, `warn`, `error`.
 - Set `LOG_FORMAT` to control output style: `pretty`, `json`.
-- Default level: `info`.
+- All log levels are emitted by default (`debug`, `info`, `warn`, `error`).
 - Default format: `pretty`.
 
 ## Endpoint
@@ -54,32 +54,20 @@ Error responses include:
 
 Per speaker:
 
-1. Search candidate pages (`search`)
-2. Normalize + dedupe candidate URLs and reuse markdown from search results when available
-3. Scrape remaining candidate pages with bounded concurrency (`scrape`)
-4. Send scraped markdown to OpenAI with JSON schema response format
-5. Validate extracted records with Zod (all event fields required)
+1. Search candidate pages (`search`) for URLs first
+2. Normalize + dedupe candidate URLs and filter blocked hosts
+3. Scrape each candidate URL independently (`scrape`)
+4. For each scraped doc, call OpenAI extraction immediately (in parallel per URL)
+5. Wait for all candidate tasks to settle, aggregate extracted events, then validate with Zod before returning
 
-## Load test
 
-File: `src/testing/load-test.ts`
-
-Run:
-
-- `npm run load:test`
-
-Optional envs:
-
-- `TARGET_URL` (default: `http://localhost:3000/events?speaker=TonyRobbin,Adam`)
-- `REQUESTS` (default: `100`)
-- `CONCURRENCY` (default: `20`)
 
 ## Code structure
 
 - `src/server.ts`: Express server + route wiring
 - `src/controllers/eventsController.ts`: request handler logic for `/events`
-- `src/firecrawlClient.ts`: Firecrawl search/scrape orchestration
-- `src/helper/openai.ts`: OpenAI structured extraction call
+- `src/services/firecrawlClient.ts`: Firecrawl search/scrape orchestration
+- `src/services/openai.ts`: OpenAI structured extraction call
 - `src/schema/eventExtraction.ts`: extraction schema + payload validation
-- `src/helper/*`: reusable helpers (speaker parsing, event filtering, URL normalization, load-test math)
-- `src/testing/load-test.ts`: load test runner
+- `src/helper/*`: reusable helpers (speaker parsing, event filtering, URL normalization, logging, errors)
+- `src/types.ts`: shared types

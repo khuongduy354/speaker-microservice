@@ -1,13 +1,6 @@
 type LogLevel = "debug" | "info" | "warn" | "error";
 type LogFormat = "pretty" | "json";
 
-const LOG_LEVELS: Record<LogLevel, number> = {
-  debug: 10,
-  info: 20,
-  warn: 30,
-  error: 40,
-};
-
 const LEVEL_COLOR: Record<LogLevel, string> = {
   debug: "\u001b[90m",
   info: "\u001b[36m",
@@ -16,20 +9,6 @@ const LEVEL_COLOR: Record<LogLevel, string> = {
 };
 
 const ANSI_RESET = "\u001b[0m";
-
-function parseLogLevel(rawLevel: string | undefined): LogLevel {
-  const normalized = (rawLevel ?? "info").trim().toLowerCase();
-  if (
-    normalized === "debug" ||
-    normalized === "info" ||
-    normalized === "warn" ||
-    normalized === "error"
-  ) {
-    return normalized;
-  }
-
-  return "info";
-}
 
 function parseLogFormat(rawFormat: string | undefined): LogFormat {
   const normalized = (rawFormat ?? "pretty").trim().toLowerCase();
@@ -52,7 +31,6 @@ function serializeContext(value: unknown): unknown {
   return value;
 }
 
-const configuredLogLevel = parseLogLevel(process.env.LOG_LEVEL || "debug");
 const activeLogFormat = parseLogFormat(process.env.LOG_FORMAT || "pretty");
 const colorsEnabled = process.stdout.isTTY && process.env.NO_COLOR !== "1";
 
@@ -96,15 +74,7 @@ function formatPrettyLog(
 export type LogContext = Record<string, unknown>;
 
 export function createLogger(scope: string) {
-  function shouldLog(level: LogLevel): boolean {
-    return LOG_LEVELS[level] >= LOG_LEVELS[configuredLogLevel];
-  }
-
   function log(level: LogLevel, message: string, context?: LogContext): void {
-    if (!shouldLog(level)) {
-      return;
-    }
-
     const payload: Record<string, unknown> = {
       timestamp: new Date().toISOString(),
       level,

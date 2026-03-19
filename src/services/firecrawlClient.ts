@@ -7,7 +7,6 @@ import "dotenv/config";
 
 const logger = createLogger("firecrawlClient");
 let firecrawlClient: Firecrawl | null = null;
-const SCRAPE_CONCURRENCY = 3;
 const BLOCKED_SITE_HOSTS = new Set<string>([
   "facebook.com",
   "www.facebook.com",
@@ -106,9 +105,6 @@ export async function findEventsBySpeaker(
     searchResponse = await firecrawl.search(searchQuery, {
       limit: 5,
       sources: ["web"],
-      scrapeOptions: {
-        formats: ["markdown"],
-      },
     });
   } catch (error) {
     logger.error("Firecrawl search failed", {
@@ -170,95 +166,91 @@ export async function findEventsBySpeaker(
     return [];
   }
 
-  const scrapedDocs: Array<{ url: string; markdown: string }> = [];
-  const urlsNeedingScrape: string[] = [];
-  for (const candidate of searchCandidates) {
-    if (isBlockedSiteUrl(candidate.url)) {
-      logger.debug("Skipping blocked site before scrape request", {
-        speaker,
-        url: candidate.url,
-      });
-      continue;
-    }
-
-    if (candidate.markdown.trim().length > 0) {
-      scrapedDocs.push({ url: candidate.url, markdown: candidate.markdown });
-      continue;
-    }
-
-    urlsNeedingScrape.push(candidate.url);
-  }
-
-  logger.debug(
-    "Starting scraping missing pages during first search of Firecrawl",
-    {
-      speaker,
-      scrapeAttemptCount: urlsNeedingScrape.length,
-    },
-  );
-  // handle in cases of missing content
-  for (let i = 0; i < urlsNeedingScrape.length; i += SCRAPE_CONCURRENCY) {
-    const batch = urlsNeedingScrape.slice(i, i + SCRAPE_CONCURRENCY);
-    const batchResults = await Promise.all(
-      batch.map(async (url) => {
-        try {
-          const scrapeResult = await firecrawl.scrape(url, {
-            formats: ["markdown"],
-          });
-
-          const markdown =
-            typeof scrapeResult.markdown === "string"
-              ? scrapeResult.markdown
-              : "";
-
-          if (markdown.trim().length === 0) {
-            return null;
-          }
-
-          return { url, markdown };
-        } catch (error) {
-          if (isUnsupportedSiteError(error)) {
-            logger.info("Skipping unsupported URL returned by Firecrawl", {
-              speaker,
-              url,
-            });
-            return null;
-          }
-
-          logger.warn("Failed to scrape candidate page, continuing", {
-            speaker,
-            url,
-            error: serializeError(error),
-          });
-          return null;
-        }
-      }),
-    );
-
-    for (const result of batchResults) {
-      if (!result) {
-        continue;
-      }
-
-      scrapedDocs.push(result);
-    }
-  }
-
-  logger.debug("Scraping completed", {
+  logger.debug("Starting per-candidate scrape and extraction pipeline", {
     speaker,
-    attemptedUrls: urls.length,
-    scrapeAttemptCount: urlsNeedingScrape.length,
-    scrapedDocumentCount: scrapedDocs.length,
+    candidateCount: searchCandidates.length,
   });
 
-  try {
-    return await extractEventsWithOpenAi(speaker, scrapedDocs);
-  } catch (error) {
-    logger.error("OpenAI event extraction failed", {
-      speaker,
-      scrapedDocumentCount: scrapedDocs.length,
-      error: serializeError(error),
-    });
-    throw error;
+  const extractedEvents: EventRecord[] = [];
+  let processedDocCount = 0;
+
+  const extractionTasks = searchCandidates.map(async (candidate) => {
+    const url = candidate.url;
+    let markdown = candidate.markdown;
+
+    if (markdown.trim().length === 0) {
+      try {
+        const scrapeResult = await firecrawl.scrape(url, {
+          formats: ["markdown"],
+          onlyMainContent: true,
+          timeout: 2000,
+        });
+
+        markdown =
+          typeof scrapeResult.markdown === "string"
+            ? scrapeResult.markdown
+            : "";
+      } catch (error) {
+        if (isUnsupportedSiteError(error)) {
+          logger.info("Skipping unsupported URL returned by Firecrawl", {
+            speaker,
+            url,
+          });
+          return [] as EventRecord[];
+        }
+
+        logger.warn("Failed to scrape candidate page, continuing", {
+          speaker,
+          url,
+          error: serializeError(error),
+        });
+        return [] as EventRecord[];
+      }
+    }
+
+    if (markdown.trim().length === 0) {
+      logger.debug("Skipping candidate with empty markdown", {
+        speaker,
+        url,
+      });
+      return [] as EventRecord[];
+    }
+
+    processedDocCount += 1;
+
+    try {
+      const events = await extractEventsWithOpenAi(speaker, [
+        { url, markdown },
+      ]);
+      extractedEvents.push(...events);
+      logger.debug("Candidate extracted", {
+        speaker,
+        url,
+        extractedCount: events.length,
+        processedDocCount,
+      });
+      return events;
+    } catch (error) {
+      logger.error("OpenAI event extraction failed", {
+        speaker,
+        url,
+        processedDocCount,
+        error: serializeError(error),
+      });
+      return [] as EventRecord[];
+    }
+  });
+
+  if (extractionTasks.length > 0) {
+    await Promise.allSettled(extractionTasks);
   }
+
+  logger.debug("Per-candidate extraction completed", {
+    speaker,
+    attemptedUrls: urls.length,
+    processedDocCount,
+    extractedEventCount: extractedEvents.length,
+  });
+
+  return extractedEvents;
 }
