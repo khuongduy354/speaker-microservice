@@ -1,8 +1,8 @@
 import Firecrawl from "firecrawl";
 import { AppError, serializeError } from "../helper/errors.js";
 import { createLogger } from "../helper/logger.js";
-import { extractEventsWithOpenAi } from "./openai.js";
 import { EventRecord } from "../types.js";
+import { ExtractEventsFn } from "./extractionContract.js";
 import "dotenv/config";
 
 const logger = createLogger("firecrawlClient");
@@ -95,6 +95,7 @@ function getMarkdownFromSearchEntry(entry: unknown): string {
 
 export async function findEventsBySpeaker(
   speaker: string,
+  extractEvents: ExtractEventsFn,
 ): Promise<EventRecord[]> {
   logger.info("Searching events for speaker", { speaker });
   const searchQuery = `${speaker} speaking events conference summit site`;
@@ -219,9 +220,7 @@ export async function findEventsBySpeaker(
     processedDocCount += 1;
 
     try {
-      const events = await extractEventsWithOpenAi(speaker, [
-        { url, markdown },
-      ]);
+      const events = await extractEvents(speaker, [{ url, markdown }]);
       extractedEvents.push(...events);
       logger.debug("Candidate extracted", {
         speaker,

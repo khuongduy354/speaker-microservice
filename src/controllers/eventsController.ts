@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { findEventsBySpeaker } from "../services/firecrawlClient.js";
+import { extractEventsWithOpenAi } from "../services/openai.js";
 import { dedupeEvents, eventMatchesRequestedSpeaker } from "../helper/event.js";
 import { serializeError, toAppError } from "../helper/errors.js";
 import { createLogger } from "../helper/logger.js";
@@ -31,7 +32,9 @@ export async function getEventsHandler(
 
   try {
     const allResults = await Promise.all(
-      speakers.map((speaker) => findEventsBySpeaker(speaker)),
+      speakers.map((speaker) =>
+        findEventsBySpeaker(speaker, extractEventsWithOpenAi),
+      ),
     );
     const flattened = allResults.flat();
     const filtered = flattened.filter((event) =>

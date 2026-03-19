@@ -1,5 +1,4 @@
 import { createLogger } from "../helper/logger.js";
-import { EventRecord } from "../types.js";
 import { z } from "zod";
 
 const logger = createLogger("eventExtractionSchema");
@@ -11,6 +10,8 @@ const eventRecordSchema = z.object({
   url: z.string().trim().url(),
   speakers: z.array(z.string().trim()),
 });
+
+export type EventRecordType = z.infer<typeof eventRecordSchema>;
 
 export const EVENT_EXTRACT_SCHEMA = {
   type: "object",
@@ -38,7 +39,7 @@ export const EVENT_EXTRACT_SCHEMA = {
   required: ["events"],
 } as const;
 
-export function parseExtractedEvents(payload: unknown): EventRecord[] {
+export function parseExtractedEvents(payload: unknown): EventRecordType[] {
   const candidateArrays: unknown[] = [];
 
   if (Array.isArray(payload)) {
@@ -64,7 +65,7 @@ export function parseExtractedEvents(payload: unknown): EventRecord[] {
       continue;
     }
 
-    const parsed: EventRecord[] = [];
+    const parsed: EventRecordType[] = [];
     for (const item of arr) {
       if (!item || typeof item !== "object") {
         continue;
@@ -78,7 +79,7 @@ export function parseExtractedEvents(payload: unknown): EventRecord[] {
           )
         : [];
 
-      const event: EventRecord = {
+      const event: EventRecordType = {
         event_name: String(record.event_name ?? "").trim(),
         date: String(record.date ?? "").trim(),
         location: String(record.location ?? "").trim(),

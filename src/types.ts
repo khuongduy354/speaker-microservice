@@ -1,7 +1,1 @@
-export type EventRecord = {
-  event_name: string;
-  date: string;
-  location: string;
-  url: string;
-  speakers: string[];
-};
+export type { EventRecordType as EventRecord } from "./schema/eventExtraction.js";

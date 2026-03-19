@@ -5,11 +5,7 @@ import {
 import { AppError, serializeError } from "../helper/errors.js";
 import { createLogger } from "../helper/logger.js";
 import { EventRecord } from "../types.js";
-
-type ScrapedDocument = {
-  url: string;
-  markdown: string;
-};
+import { ScrapedDocument } from "./extractionContract.js";
 
 const logger = createLogger("openaiHelper");
 
