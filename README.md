@@ -57,7 +57,7 @@ Per speaker:
 1. Search candidate pages (`search`)
 2. Scrape candidate pages (`scrape`)
 3. Send scraped markdown to OpenAI with JSON schema response format
-4. Validate extracted records with Zod (URL required; other fields best-effort)
+4. Validate extracted records with Zod (all event fields required)
 
 ## Load test
 

@@ -31,7 +31,7 @@ export const EVENT_EXTRACT_SCHEMA = {
             items: { type: "string" },
           },
         },
-        required: ["url"],
+        required: ["event_name", "date", "location", "url", "speakers"],
       },
     },
   },
