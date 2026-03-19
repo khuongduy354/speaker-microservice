@@ -55,9 +55,10 @@ Error responses include:
 Per speaker:
 
 1. Search candidate pages (`search`)
-2. Scrape candidate pages (`scrape`)
-3. Send scraped markdown to OpenAI with JSON schema response format
-4. Validate extracted records with Zod (all event fields required)
+2. Normalize + dedupe candidate URLs and reuse markdown from search results when available
+3. Scrape remaining candidate pages with bounded concurrency (`scrape`)
+4. Send scraped markdown to OpenAI with JSON schema response format
+5. Validate extracted records with Zod (all event fields required)
 
 ## Load test
 

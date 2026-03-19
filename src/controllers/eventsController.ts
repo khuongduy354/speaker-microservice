@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
-import { findEventsBySpeaker } from "../firecrawlClient.js";
+import { findEventsBySpeaker } from "../services/firecrawlClient.js";
 import { dedupeEvents, eventMatchesRequestedSpeaker } from "../helper/event.js";
 import { serializeError, toAppError } from "../helper/errors.js";
 import { createLogger } from "../helper/logger.js";
-import { parseSpeakers } from "../helper/speaker.js";
+import { parseSpeakers } from "../helper/parseSpeakers.js";
 
 const logger = createLogger("eventsController");
 

@@ -1,6 +1,7 @@
 A microservice with 1 endpoint 
 
 GET /events?speaker=TonyRobbin,Adam
+SLA: <10s per request
 
 return  
 

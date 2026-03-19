@@ -2,8 +2,8 @@ import {
   EVENT_EXTRACT_SCHEMA,
   parseExtractedEvents,
 } from "../schema/eventExtraction.js";
-import { AppError, serializeError } from "./errors.js";
-import { createLogger } from "./logger.js";
+import { AppError, serializeError } from "../helper/errors.js";
+import { createLogger } from "../helper/logger.js";
 import { EventRecord } from "../types.js";
 
 type ScrapedDocument = {
