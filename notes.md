@@ -1,5 +1,11 @@
 # Questions ? 
-- Concurrent users ?  
+
+
+# Decisions 
+- Node.js for I/O intensive tasks 
+
+- For multiple speakers, we can batch them using Promise.all, if there're too much requests 
+Rate limiting: https://docs.firecrawl.dev/rate-limits. Queueing is generous. 
 
 
 - Firecrawl with LLM vs Web search and manual extraction? 
@@ -15,9 +21,15 @@ Requests like “find every post from 2025” may not reliably return all expect
 
 Since we're looking for a specific speaker's event, we can 
 
-# Decisions 
-- Node.js for I/O intensive tasks 
+### /extract endpoint is deprecated, they telll to use the /agent for automnomus
+- https://docs.firecrawl.dev/developer-guides/usage-guides/choosing-the-data-extractor 
+
+### /agent is long due to LLM processing, violates SLA <10s 
+
+
+so search + openai looks like the only option. tradeoffs: it limits to static sites 
 
 # Improvements 
 
+- Rate limit
 - More advanced tags for events ? like speaker A and speaker B, time filter 

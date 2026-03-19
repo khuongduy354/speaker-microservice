@@ -41,7 +41,7 @@ Per speaker:
 
 1. Search candidate pages (`search`)
 2. Scrape candidate pages (`scrape`)
-3. Extract structured events (`extract` with JSON schema)
+3. Extract structured events (`agent` with JSON schema)
 4. Validate extracted records with Zod (including URL and ISO date)
 
 ## Load test

@@ -61,11 +61,16 @@ export async function findEventsBySpeaker(
   const extractionTargetUrls = scrapedUrls.length > 0 ? scrapedUrls : urls;
   const today = new Date().toISOString().slice(0, 10);
 
-  const extractResponse = await firecrawl.extract({
+  const agentResponse = await firecrawl.agent({
     urls: extractionTargetUrls,
     prompt: `Extract upcoming public events where ${speaker} is a speaker. Only include events on or after ${today}. Return exact values from source pages.`,
     schema: EVENT_EXTRACT_SCHEMA,
+    strictConstrainToURLs: true,
   });
 
-  return parseExtractedEvents(extractResponse.data ?? extractResponse);
+  if (agentResponse.status === "failed") {
+    throw new Error(agentResponse.error ?? "Firecrawl agent failed");
+  }
+
+  return parseExtractedEvents(agentResponse.data ?? agentResponse);
 }
